@@ -1,6 +1,60 @@
 {
   "data": [
     {
+      "autor": "Mauro Eldritch",
+      "titulo": "Encriptar Filtrar Hackear",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878558837"
+    },
+    {
+      "autor": "Grant Morrison / Val Semeiks / Prentis Rollins",
+      "titulo": "Dc Un Millon",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878195810"
+    },
+    {
+      "autor": "Jeph Loeb / Eduardo Risso / Claus Janson / Mark Chiarello / Cliff Chiang / Bill Sienkiewicz / Enrico Marini / Dave Johnson / Becky Cloonan / Chris Samnee / Mateo Scalera / Dave Stewart",
+      "titulo": "Batman: El Largo Halloween: El Ultimo Halloween",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878196886"
+    },
+    {
+      "autor": "Grant Morrison / Howard Porter / John Dell",
+      "titulo": "Jla Vol. 3: La Roca De La Eternidad: Cinco Veces Crisis",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878195780"
+    },
+    {
+      "autor": "Geoff Johns / Patrick Gleason",
+      "titulo": "Green Lantern: La Venganza De Los Green Lantern",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878196954"
+    },
+    {
+      "autor": "Alfredo Alcala / Bruce Timm / Steven Grant",
+      "titulo": "He Man Y Los Amos Del Universo: Los Minicomics Vol. 2",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878195872"
+    },
+    {
       "autor": "Isaac Asimov",
       "titulo": "Grandes Ideas De La Ciencia",
       "comprado": "&#xf046",
