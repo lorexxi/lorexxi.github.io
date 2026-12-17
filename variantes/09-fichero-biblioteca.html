@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<!--
+  Variante 09 · Fichero de biblioteca
+  - Maestro-detalle: lista compacta (búsqueda, estado, orden) a la izquierda y la ficha catalográfica del libro a la
+    derecha, con encabezamiento por apellido, mención de responsabilidad ("[et al.]" para equipos largos), pistas
+    I., II.… con todos los coautores, signatura (3 letras del apellido + n.º de registro por orden de alta) y sello LEÍDO.
+  - ISBN-10/13 con botón Copiar; si falta uno se calcula a partir del otro y se marca como calculado. Enlaces a
+    Open Library, Google Books y búsqueda en Goodreads (por ISBN, o por título y autor si no hay ISBN).
+  - Teclado: ↑/↓ recorren las fichas desde cualquier lugar (también desde la búsqueda). La ficha va en la URL (#isbn)
+    para compartirla; filtros y orden en la query string. En móvil la ficha abre a pantalla completa y el botón atrás
+    del navegador (o "Volver") regresa a la lista. "Sorpréndeme" saca al azar una ficha pendiente.
+-->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo de Libros · Fichero de biblioteca</title>
+<link rel="icon" type="image/png" href="../favicon-32x32.png" sizes="32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Libre+Franklin:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('catalogo-fichero-tema');
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    --bg: #D3DBD1;
+    --panel: #F1F3EE;
+    --ink: #1C2420;
+    --muted: #515C55;
+    --rule: #C9D1C8;
+    --accent: #1F5C4A;
+    --accent-ink: #FFFFFF;
+    --accent-soft: #DAE8E0;
+    --card: #F7EFDB;
+    --card-ink: #2B2620;
+    --card-muted: #675D4F;
+    --card-red: #B3443A;
+    --card-rule: rgba(43, 38, 32, .14);
+    --stamp: #5A3E91;
+    --stamp-blend: multiply;
+    --shadow: rgba(28, 36, 32, .28);
+    --ui: 'Libre Franklin', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --type: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121815; --panel: #1A221E; --ink: #E2E8E3; --muted: #9AA59E; --rule: #2C3731;
+      --accent: #86C9AF; --accent-ink: #0F1A15; --accent-soft: #23362E;
+      --card: #2B2822; --card-ink: #EEE5CC; --card-muted: #B7AC94; --card-red: #D46B5F; --card-rule: rgba(238, 229, 204, .14);
+      --stamp: #BBA3EE; --stamp-blend: screen; --shadow: rgba(0, 0, 0, .55); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121815; --panel: #1A221E; --ink: #E2E8E3; --muted: #9AA59E; --rule: #2C3731;
+    --accent: #86C9AF; --accent-ink: #0F1A15; --accent-soft: #23362E;
+    --card: #2B2822; --card-ink: #EEE5CC; --card-muted: #B7AC94; --card-red: #D46B5F; --card-rule: rgba(238, 229, 204, .14);
+    --stamp: #BBA3EE; --stamp-blend: screen; --shadow: rgba(0, 0, 0, .55); color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  a { color: var(--accent); }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  /* ---------- Estructura ---------- */
+  .app { min-height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  @media (min-width: 761px) { .app { height: 100vh; height: 100dvh; } }
+
+  .bar {
+    display: flex; align-items: center; gap: 12px; padding: 8px 16px; min-height: 60px;
+    background: var(--panel); border-bottom: 1px solid var(--rule);
+  }
+  .back-link { color: var(--muted); text-decoration: none; font-size: .85rem; padding: 10px 4px; white-space: nowrap; }
+  .back-link:hover { color: var(--ink); text-decoration: underline; }
+  .brand { margin: 0 auto 0 8px; min-width: 0; line-height: 1.15; }
+  .brand h1 { margin: 0; font: 700 1.05rem/1.15 var(--type); letter-spacing: -.01em; }
+  .brand span { display: block; font-size: .78rem; color: var(--muted); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px;
+    border-radius: 8px; border: 1px solid var(--rule); background: transparent; cursor: pointer; font-size: .875rem; font-weight: 500;
+    text-decoration: none; color: var(--ink); white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn-primary:hover { filter: brightness(1.08); border-color: var(--accent); }
+  .icon-btn { width: 40px; padding: 0; }
+  @media (max-width: 520px) {
+    .brand span { display: none; }
+    .surprise-label { display: none; }
+    .btn-primary { width: 40px; padding: 0; }
+  }
+
+  .main { display: grid; grid-template-columns: minmax(290px, 380px) minmax(0, 1fr); min-height: 0; }
+
+  /* ---------- Lista ---------- */
+  .master { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--rule); }
+  .filters { padding: 12px 16px 10px; display: grid; gap: 10px; border-bottom: 1px solid var(--rule); }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 12px; top: 50%; width: 17px; height: 17px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input {
+    width: 100%; height: 44px; padding: 0 44px 0 38px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg);
+    font-size: 1rem;
+  }
+  .search input::placeholder { color: var(--muted); }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .search input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .clear { position: absolute; right: 2px; top: 2px; width: 40px; height: 40px; border: 0; background: none; cursor: pointer; color: var(--muted); border-radius: 6px; }
+  .clear[hidden] { display: none; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg { display: inline-flex; margin: 0; padding: 2px; border: 1px solid var(--rule); border-radius: 8px; flex: 1 1 auto; }
+  .seg label { position: relative; flex: 1 1 0; }
+  .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .seg span { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 8px; border-radius: 6px; font-size: .82rem; color: var(--muted); white-space: nowrap; }
+  .seg input:checked + span { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sort { display: flex; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); }
+  .sort select { min-height: 40px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: .85rem; }
+  .count { font-size: .8rem; color: var(--muted); margin: 0; margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  .listbox { flex: 1 1 auto; overflow-y: auto; min-height: 0; outline: none; overscroll-behavior: contain; }
+  .listbox:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+  .opt {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center;
+    padding: 9px 16px 9px 13px; border-left: 3px solid transparent; border-bottom: 1px solid var(--rule);
+    cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 58px;
+  }
+  .opt:hover { background: var(--accent-soft); }
+  .opt[aria-selected="true"] { background: var(--accent-soft); border-left-color: var(--accent); }
+  .listbox:focus-visible .opt[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .opt .t { font-weight: 600; font-size: .9rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .opt .a { grid-column: 1; font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opt .s { grid-row: 1 / span 2; grid-column: 2; font: 700 .68rem/1 var(--type); color: var(--stamp); border: 1.5px solid currentColor; border-radius: 3px; padding: 3px 4px; transform: rotate(-6deg); }
+  .opt .s.pend { visibility: hidden; }
+  .list-state { padding: 28px 16px; }
+  .list-state h2 { font: 700 1.05rem/1.3 var(--type); margin: 0 0 6px; }
+  .list-state p { margin: 0 0 14px; color: var(--muted); }
+  .list-state code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: .88em; }
+  .sk { padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+  .sk i { display: block; height: 11px; border-radius: 4px; background: var(--rule); margin: 4px 0; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  /* ---------- Detalle ---------- */
+  .detail { overflow-y: auto; min-height: 0; padding: 20px 24px 40px; }
+  .detail-inner { max-width: 680px; margin: 0 auto; }
+  .dnav { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .dnav .pos { font-size: .82rem; color: var(--muted); margin-right: auto; font-variant-numeric: tabular-nums; }
+  .back-list { display: none; }
+
+  .card-shadow { filter: drop-shadow(0 1px 0 var(--shadow)) drop-shadow(0 10px 18px var(--shadow)); }
+  .card {
+    position: relative; background-color: var(--card); color: var(--card-ink);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    aspect-ratio: 5 / 3; border-radius: 4px;
+    padding: 22px 28px 58px 0;
+    display: grid; grid-template-columns: 92px minmax(0, 1fr);
+    font: 400 15.5px/1.55 var(--type);
+    -webkit-mask: radial-gradient(circle 11px at 50% calc(100% - 26px), transparent 10px, #000 11px);
+            mask: radial-gradient(circle 11px at 50% calc(100% - 26px), transparent 10px, #000 11px);
+  }
+  /* Línea roja superior y margen vertical de la ficha */
+  .card::before { content: ''; position: absolute; left: 0; right: 0; top: 54px; height: 1.5px; background: var(--card-red); opacity: .75; }
+  .card::after { content: ''; position: absolute; top: 0; bottom: 0; left: 92px; width: 1px; background: var(--card-red); opacity: .55; }
+  .callno { padding: 0 10px 0 16px; text-align: left; font-weight: 700; line-height: 1.3; font-size: .95rem; }
+  .callno span { display: block; }
+  .callno .reg { color: var(--card-muted); font-weight: 400; font-size: .85rem; margin-top: 22px; }
+  .cbody { padding-left: 18px; min-width: 0; }
+  .entry { margin: 0 0 30px; font-weight: 700; font-size: 1.02rem; min-height: 24px; overflow-wrap: anywhere; padding-right: 92px; }
+  .ctitle { margin: 0 0 14px 2.2em; text-indent: 0; font: inherit; font-size: 1.12rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+  .ctitle:focus { outline: none; }
+  .ctitle:focus-visible { outline: 2px dashed var(--card-red); outline-offset: 4px; }
+  .resp { font-weight: 400; }
+  .etal { border: 0; background: none; padding: 0; color: var(--card-muted); font: inherit; font-weight: 400; text-decoration: underline dotted; cursor: pointer; }
+  .cline { margin: 0 0 4px 2.2em; }
+  .isbns { margin: 14px 0 12px 2.2em; display: grid; gap: 4px; }
+  .isbn { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+  .isbn .lab { color: var(--card-muted); min-width: 6.2em; }
+  .isbn .num { letter-spacing: .02em; }
+  .isbn .calc { color: var(--card-muted); font-size: .82rem; }
+  .copy {
+    min-height: 32px; padding: 0 8px; border: 1px solid var(--card-rule); border-radius: 3px; background: transparent;
+    font: 400 .8rem/1 var(--type); color: var(--card-ink); cursor: pointer;
+    position: relative;
+  }
+  .copy::before { content: ''; position: absolute; inset: -6px -2px; } /* área táctil ≥ 44px */
+  .copy:hover { border-color: var(--card-ink); }
+  .copy.done { color: var(--accent); border-color: currentColor; }
+  .status { margin: 10px 0 0 2.2em; color: var(--card-muted); }
+  .tracings { margin: 16px 0 0 2.2em; font-size: .88rem; color: var(--card-muted); overflow-wrap: anywhere; }
+
+  .stamp {
+    position: absolute; top: 14px; right: 22px; z-index: 2;
+    font: 700 1.6rem/1 var(--type); letter-spacing: .14em; color: var(--stamp);
+    padding: 7px 10px 6px 14px; border: 3px double currentColor; border-radius: 6px;
+    transform: rotate(-9deg); mix-blend-mode: var(--stamp-blend); opacity: .88;
+    -webkit-mask: radial-gradient(circle at 30% 40%, #000 55%, rgba(0,0,0,.72) 100%);
+            mask: radial-gradient(circle at 30% 40%, #000 55%, rgba(0,0,0,.72) 100%);
+    pointer-events: none;
+  }
+  .stamp.loan { top: auto; bottom: 46px; right: 26px; font-size: .95rem; letter-spacing: .06em; transform: rotate(4deg); color: var(--card-red); }
+
+  .pull { animation: pull .2s ease-out; }
+  .pull .stamp { animation: thunk .26s .12s ease-out both; }
+  @keyframes pull { from { transform: translateY(10px); opacity: .2; } }
+  @keyframes thunk { from { transform: rotate(-9deg) scale(1.35); opacity: 0; } }
+
+  .links { margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .links .btn { background: var(--panel); }
+  .more { margin-top: 30px; }
+  .more h3 { font: 700 1rem/1.3 var(--type); margin: 0 0 10px; }
+  .more h3 small { font: 400 .8rem var(--ui); color: var(--muted); margin-left: 6px; }
+  .more ul { list-style: none; margin: 0 0 22px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .mini {
+    width: 100%; height: 100%; min-height: 56px; text-align: left; padding: 9px 12px; border-radius: 4px; cursor: pointer;
+    background: var(--card); color: var(--card-ink); border: 1px solid var(--card-rule); border-top: 2px solid var(--card-red);
+    font: 400 .86rem/1.35 var(--type); display: flex; justify-content: space-between; gap: 8px; align-items: flex-start;
+  }
+  .mini:hover { border-color: var(--card-ink); border-top-color: var(--card-red); }
+  .mini b { font-weight: 400; overflow-wrap: anywhere; }
+  .mini i { font-style: normal; color: var(--stamp); font-weight: 700; font-size: .72rem; border: 1px solid currentColor; padding: 1px 3px; border-radius: 2px; flex: none; }
+  .more .all { margin-top: -12px; margin-bottom: 22px; }
+
+  .intro .ctitle { margin-left: 0; }
+  .intro p { margin: 0 0 10px; }
+  kbd { font: 700 .85em var(--type); border: 1px solid var(--card-rule); border-bottom-width: 2px; border-radius: 3px; padding: 0 5px; }
+
+  footer { padding: 10px 16px; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--rule); background: var(--panel); }
+
+  /* ---------- Móvil ---------- */
+  @media (max-width: 760px) {
+    .main { display: block; }
+    .master { border-right: 0; }
+    .filters { position: sticky; top: 0; z-index: 5; background: var(--panel); }
+    .listbox { overflow: visible; }
+    .detail {
+      position: fixed; inset: 0; z-index: 50; background: var(--bg); padding: 0 16px 32px;
+      transform: translateX(100%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s;
+      overscroll-behavior: contain;
+    }
+    body.detail-open { overflow: hidden; }
+    body.detail-open .detail { transform: none; visibility: visible; transition: transform .22s ease; }
+    .dnav { position: sticky; top: 0; z-index: 3; background: var(--bg); margin: 0 -16px 16px; padding: 8px 16px; border-bottom: 1px solid var(--rule); }
+    .back-list { display: inline-flex; }
+    .card { aspect-ratio: auto; grid-template-columns: 58px minmax(0, 1fr); padding: 18px 16px 58px 0; font-size: 14.5px; }
+    .card::after { left: 58px; }
+    .callno { padding: 0 6px 0 10px; font-size: .85rem; }
+    .cbody { padding-left: 12px; }
+    .entry { padding-right: 0; margin-bottom: 26px; }
+    .ctitle, .cline, .isbns, .status, .tracings { margin-left: 0; }
+    .stamp { top: auto; bottom: 44px; right: 14px; font-size: 1.25rem; }
+    .stamp.loan { bottom: 92px; }
+    .isbn .lab { min-width: 0; }
+    .callno .of { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <a class="back-link" href="./index.html">← Variantes</a>
+    <div class="brand">
+      <h1>Catálogo de Libros</h1>
+      <span>Fichero de biblioteca</span>
+    </div>
+    <button class="btn btn-primary" id="surprise" type="button" disabled aria-label="Sorpréndeme: abrir un libro pendiente al azar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/></svg>
+      <span class="surprise-label">Sorpréndeme</span>
+    </button>
+    <button class="btn icon-btn" id="theme" type="button" aria-pressed="false" aria-label="Tema oscuro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </header>
+
+  <div class="main">
+    <section class="master" aria-label="Lista de libros">
+      <div class="filters">
+        <div class="search" role="search">
+          <label class="sr-only" for="q">Buscar por autor, título o ISBN</label>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Buscar autor, título o ISBN" autocomplete="off" spellcheck="false" aria-controls="list">
+          <button class="clear" id="clear" type="button" aria-label="Borrar búsqueda" hidden>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <fieldset class="seg" id="f-estado">
+          <legend class="sr-only">Estado de lectura</legend>
+          <label><input type="radio" name="estado" value="todos" checked><span>Todos</span></label>
+          <label><input type="radio" name="estado" value="leidos"><span>Leídos</span></label>
+          <label><input type="radio" name="estado" value="pendientes"><span>Pendientes</span></label>
+        </fieldset>
+        <div class="row">
+          <label class="sort">Orden
+            <select id="orden">
+              <option value="recientes">Agregados recientemente</option>
+              <option value="titulo">Título (A–Z)</option>
+              <option value="autor">Autor (A–Z)</option>
+            </select>
+          </label>
+          <p class="count" id="count" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="listbox" id="list" role="listbox" tabindex="0" aria-label="Libros" aria-busy="true">
+        <div aria-hidden="true">
+          <div class="sk"><i style="width:70%"></i><i style="width:40%"></i></div>
+          <div class="sk"><i style="width:55%"></i><i style="width:30%"></i></div>
+          <div class="sk"><i style="width:80%"></i><i style="width:45%"></i></div>
+          <div class="sk"><i style="width:60%"></i><i style="width:35%"></i></div>
+          <div class="sk"><i style="width:72%"></i><i style="width:28%"></i></div>
+          <div class="sk"><i style="width:50%"></i><i style="width:38%"></i></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="detail" id="detail" aria-label="Ficha del libro">
+      <div class="detail-inner">
+        <div class="dnav">
+          <button class="btn back-list" id="back" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Volver
+          </button>
+          <span class="pos" id="pos"></span>
+          <button class="btn icon-btn" id="prev" type="button" aria-label="Ficha anterior" aria-keyshortcuts="ArrowUp">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+          </button>
+          <button class="btn icon-btn" id="next" type="button" aria-label="Ficha siguiente" aria-keyshortcuts="ArrowDown">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div id="card-area">
+          <div class="card-shadow"><article class="card" aria-busy="true"><div class="callno"></div><div class="cbody"><p class="entry">Abriendo el fichero…</p></div></article></div>
+        </div>
+        <div id="extra"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>Desarrollado por Gulymaestro.</footer>
+</div>
+<div class="sr-only" id="announce" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Utilidades ---------- */
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
+  };
+  const READ = '&#xf046';
+  const NOT = '&#xf096';
+  const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const $ = (id) => document.getElementById(id);
+  const mqMobile = window.matchMedia('(max-width: 760px)');
+  const isMobile = () => mqMobile.matches;
+  const announce = (msg) => { const el = $('announce'); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); };
+
+  /* ---------- Tema ---------- */
+  const root = document.documentElement;
+  const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark' : mqDark.matches);
+  const paintTheme = () => $('theme').setAttribute('aria-pressed', String(isDark()));
+  $('theme').addEventListener('click', () => {
+    const next = isDark() ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    store.set('catalogo-fichero-tema', next);
+    paintTheme();
+  });
+  if (mqDark.addEventListener) mqDark.addEventListener('change', paintTheme);
+  paintTheme();
+
+  /* ---------- Nombres: "Apellido, Nombre" ---------- */
+  const COLLECTIVE = /^(autores varios|varios autores|varios|anonimo|marvel|dc|dc comics)$|\b(editorial|ediciones|comics|press)\b/i;
+  const LEADING_ARTICLE = /^(el|la|los|las|the)$/i;
+  const SUFFIX = /^(jr\.?|sr\.?|ii|iii|iv)$/i;
+  const PART_DROP = new Set(['de', 'del', 'da', 'do', 'dos', 'das']);
+  const PART_KEEP = new Set(['van', 'von', 'di', 'le', 'du', 'der', 'den', 'ten', 'ter']);
+  const PART_JOIN = new Set(['los', 'las', 'la']);
+  function inverted(name) {
+    const t = name.split(/\s+/).filter(Boolean);
+    if (t.length < 2 || COLLECTIVE.test(name) || LEADING_ARTICLE.test(t[0])) return { surname: name, text: name };
+    let suffix = '';
+    if (t.length > 2 && SUFFIX.test(t[t.length - 1])) suffix = t.pop();
+    let p = -1;
+    for (let i = 1; i < t.length - 1; i++) { const w = t[i].toLowerCase(); if (PART_DROP.has(w) || PART_KEEP.has(w)) { p = i; break; } }
+    let surname, given, particle = '';
+    if (p === -1) { surname = t[t.length - 1]; given = t.slice(0, -1).join(' '); }
+    else {
+      const w = t[p].toLowerCase();
+      const prev = t[p - 1];
+      const prevIsInitial = /\.$/.test(prev) || prev.length === 1;
+      let end = p + 1;
+      while (end < t.length - 1 && PART_JOIN.has(t[end].toLowerCase())) end++;
+      if (p >= 2 && !prevIsInitial) { surname = t.slice(p - 1).join(' '); given = t.slice(0, p - 1).join(' '); }
+      else if (PART_KEEP.has(w)) { surname = t.slice(p).join(' '); given = t.slice(0, p).join(' '); }
+      else { surname = t.slice(end).join(' '); given = t.slice(0, p).join(' '); particle = t.slice(p, end).join(' ').toLowerCase(); }
+    }
+    return { surname, text: surname + ', ' + given + (particle ? ' ' + particle : '') + (suffix ? ', ' + suffix : '') };
+  }
+
+  /* ---------- ISBN ---------- */
+  const digits = (s) => String(s || '').replace(/[^0-9Xx]/g, '').toUpperCase();
+  function to10(i13) {
+    if (!/^978\d{10}$/.test(i13)) return '';
+    const core = i13.slice(3, 12);
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += (+core[i]) * (10 - i);
+    const c = (11 - (sum % 11)) % 11;
+    return core + (c === 10 ? 'X' : String(c));
+  }
+  function to13(i10) {
+    if (!/^\d{9}[\dX]$/.test(i10)) return '';
+    const core = '978' + i10.slice(0, 9);
+    let sum = 0;
+    for (let i = 0; i < 12; i++) sum += (+core[i]) * (i % 2 ? 3 : 1);
+    return core + String((10 - (sum % 10)) % 10);
+  }
+  function isbnInfo(r) {
+    // Los datos traen algún ISBN mal ubicado o incompleto: se clasifica por longitud.
+    let i13 = '', i10 = '', other = [];
+    [digits(r.isbn13), digits(r.isbn)].forEach((v) => {
+      if (!v) return;
+      if (v.length === 13 && !i13) i13 = v;
+      else if (v.length === 10 && !i10) i10 = v;
+      else if (v !== i13 && v !== i10) other.push(v);
+    });
+    let c13 = false, c10 = false;
+    if (!i13 && i10) { i13 = to13(i10); c13 = !!i13; }
+    if (!i10 && i13) { i10 = to10(i13); c10 = !!i10; }
+    return { i13, i10, c13, c10, other, primary: (!c13 && i13) || (!c10 && i10) || other[0] || '' };
+  }
+
+  /* ---------- Estado ---------- */
+  const params = new URLSearchParams(location.search);
+  const pick = (v, ok, fallback) => (ok.includes(v) ? v : fallback);
+  const state = {
+    q: params.get('q') || '',
+    estado: pick(params.get('estado'), ['todos', 'leidos', 'pendientes'], pick(store.get('catalogo-fichero-estado'), ['todos', 'leidos', 'pendientes'], 'todos')),
+    orden: pick(params.get('orden'), ['recientes', 'titulo', 'autor'], pick(store.get('catalogo-fichero-orden'), ['recientes', 'titulo', 'autor'], 'recientes'))
+  };
+  let books = [];
+  let byKey = new Map();
+  let byAuthor = new Map();
+  let view = [];
+  let current = null;
+  let detailOpen = false;
+
+  function urlFor(hash) {
+    const p = new URLSearchParams();
+    if (state.q.trim()) p.set('q', state.q.trim());
+    if (state.estado !== 'todos') p.set('estado', state.estado);
+    if (state.orden !== 'recientes') p.set('orden', state.orden);
+    const qs = p.toString();
+    return location.pathname + (qs ? '?' + qs : '') + (hash || '');
+  }
+  function persist() {
+    history.replaceState(history.state, '', urlFor(location.hash));
+    store.set('catalogo-fichero-estado', state.estado);
+    store.set('catalogo-fichero-orden', state.orden);
+  }
+
+  /* ---------- Carga ---------- */
+  async function load() {
+    let json;
+    try {
+      const res = await fetch('../tabla.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      json = await res.json();
+    } catch (err) {
+      showError(err);
+      return;
+    }
+    init(json);
+  }
+
+  function showError(err) {
+    const list = $('list');
+    list.setAttribute('aria-busy', 'false');
+    list.removeAttribute('role');
+    list.innerHTML = '<div class="list-state" role="alert"><h2>No se pudo cargar tabla.json</h2>' +
+      '<p>Si abriste el archivo con <code>file://</code>, el navegador bloquea la lectura. Sirve el repositorio por HTTP ' +
+      '(por ejemplo <code>python3 -m http.server</code> en la carpeta del proyecto) y abre ' +
+      '<code>http://localhost:8000/variantes/09-fichero-biblioteca.html</code>.</p>' +
+      '<p>Detalle: ' + esc(err && err.message ? err.message : String(err)) + '</p>' +
+      '<button class="btn btn-primary" type="button" onclick="location.reload()">Reintentar</button></div>';
+    $('card-area').innerHTML = '<div class="card-shadow"><article class="card"><div class="callno"><span>ERR</span></div>' +
+      '<div class="cbody"><p class="entry">Fichero no disponible.</p><p class="cline">Los datos no se pudieron leer.</p></div></article></div>';
+    $('pos').textContent = '';
+  }
+
+  function init(json) {
+    const rows = json && Array.isArray(json.data) ? json.data : [];
+    const total = rows.length;
+    books = rows.map((r, i) => {
+      let names = String(r.autor || '').split(/\s*\/\s*/).map((s) => s.trim()).filter(Boolean);
+      if (!names.length) names = ['Sin autor'];
+      names = [...new Set(names)];
+      const titulo = String(r.titulo || 'Sin título').trim();
+      const inv = inverted(names[0]);
+      const isbn = isbnInfo(r);
+      return {
+        i, reg: total - i, names, titulo, inv,
+        leido: r.leido === READ,
+        noComprado: r.comprado === NOT,
+        prestado: String(r.prestado || '').trim(),
+        isbn,
+        hay: norm(names.join(' ') + ' ' + titulo) + ' ' + digits(r.isbn13) + ' ' + digits(r.isbn) + ' ' + isbn.i13 + ' ' + isbn.i10,
+        sortT: norm(titulo),
+        sortA: norm(inv.text)
+      };
+    });
+    books.forEach((b) => {
+      let key = b.isbn.primary || ('reg-' + b.reg);
+      if (byKey.has(key)) key = key + '-' + b.reg;
+      b.key = key;
+      byKey.set(key, b);
+      b.names.forEach((n) => { if (!byAuthor.has(n)) byAuthor.set(n, []); byAuthor.get(n).push(b); });
+    });
+    byAuthor.forEach((list) => list.sort((x, y) => collator.compare(x.titulo, y.titulo)));
+
+    $('q').value = state.q;
+    $('clear').hidden = !state.q;
+    document.querySelector('input[name="estado"][value="' + state.estado + '"]').checked = true;
+    $('orden').value = state.orden;
+    $('surprise').disabled = false;
+
+    renderList();
+    const fromUrl = bookFromHash();
+    if (fromUrl) {
+      current = fromUrl;
+      renderCard(false);
+      paintSelection(true);
+      if (isMobile()) {
+        // Se intercala una entrada "lista" para que el botón atrás vuelva a la lista y no fuera de la página.
+        history.replaceState({ list: true }, '', urlFor(''));
+        history.pushState({ detail: true }, '', urlFor('#' + encodeURIComponent(fromUrl.key)));
+        openDetail(false);
+      }
+    } else {
+      history.replaceState({ list: true }, '', location.href);
+      renderCard(false);
+    }
+  }
+
+  function bookFromHash() {
+    const h = location.hash.slice(1);
+    if (!h) return null;
+    let k;
+    try { k = decodeURIComponent(h); } catch (e) { k = h; }
+    return byKey.get(k) || byKey.get(digits(k)) || null;
+  }
+
+  /* ---------- Lista ---------- */
+  function computeView() {
+    const toks = norm(state.q).split(/\s+/).filter(Boolean);
+    let out = books.filter((b) =>
+      (state.estado === 'todos' || (state.estado === 'leidos') === b.leido) &&
+      toks.every((t) => b.hay.includes(t)));
+    if (state.orden === 'titulo') out = out.slice().sort((a, b) => collator.compare(a.sortT, b.sortT));
+    else if (state.orden === 'autor') out = out.slice().sort((a, b) => collator.compare(a.sortA, b.sortA) || collator.compare(a.sortT, b.sortT));
+    return out;
+  }
+
+  function authorShort(b) {
+    return b.names.length > 1 ? b.names[0] + ' y ' + plural(b.names.length - 1, 'más', 'más') : b.names[0];
+  }
+
+  function renderList() {
+    const list = $('list');
+    view = computeView();
+    list.setAttribute('aria-busy', 'false');
+    list.setAttribute('role', 'listbox');
+    if (!view.length) {
+      list.innerHTML = '<div class="list-state"><h2>Ninguna ficha coincide</h2>' +
+        '<p>Prueba con otra búsqueda o cambia el filtro de estado.</p>' +
+        '<button class="btn btn-primary" type="button" id="reset">Limpiar filtros</button></div>';
+      list.removeAttribute('role');
+      list.removeAttribute('aria-activedescendant');
+      $('count').textContent = 'Sin resultados';
+      updatePos();
+      return;
+    }
+    list.innerHTML = view.map((b) =>
+      '<div class="opt" role="option" id="o-' + b.i + '" data-i="' + b.i + '" aria-selected="false">' +
+      '<span class="t">' + esc(b.titulo) + '</span>' +
+      '<span class="a">' + esc(authorShort(b)) + '</span>' +
+      '<span class="s' + (b.leido ? '' : ' pend') + '" aria-hidden="true">LEÍDO</span>' +
+      '<span class="sr-only">' + (b.leido ? ', leído' : ', pendiente') + '</span>' +
+      '</div>').join('');
+    const nRead = view.filter((b) => b.leido).length;
+    $('count').textContent = plural(view.length, 'ficha', 'fichas') + (state.estado === 'todos' ? ', ' + nRead + ' leídas' : '');
+    paintSelection(false);
+  }
+
+  function paintSelection(scroll) {
+    const list = $('list');
+    const prev = list.querySelector('.opt[aria-selected="true"]');
+    if (prev) prev.setAttribute('aria-selected', 'false');
+    const el = current ? $('o-' + current.i) : null;
+    if (el) {
+      el.setAttribute('aria-selected', 'true');
+      list.setAttribute('aria-activedescendant', el.id);
+      if (scroll) el.scrollIntoView({ block: 'nearest' });
+    } else {
+      list.removeAttribute('aria-activedescendant');
+    }
+    updatePos();
+  }
+
+  function updatePos() {
+    const idx = current ? view.indexOf(current) : -1;
+    $('pos').textContent = idx >= 0 ? 'Ficha ' + (idx + 1) + ' de ' + view.length
+      : (current ? 'Fuera de la lista filtrada' : (view.length ? plural(view.length, 'ficha', 'fichas') : ''));
+    $('prev').disabled = !view.length || idx === 0;
+    $('next').disabled = !view.length || idx === view.length - 1;
+  }
+
+  /* ---------- Selección y navegación ---------- */
+  function select(b, opts) {
+    const o = Object.assign({ open: false, scroll: true }, opts);
+    if (b !== current) etalOpen = false; // el "[et al.]" se pliega al cambiar de libro
+    current = b;
+    renderCard(true);
+    paintSelection(o.scroll);
+    const url = urlFor('#' + encodeURIComponent(b.key));
+    if (isMobile()) {
+      if (o.open && !detailOpen) { history.pushState({ detail: true }, '', url); openDetail(true); }
+      else history.replaceState(detailOpen ? { detail: true } : { list: true }, '', url);
+    } else {
+      history.replaceState({ list: true }, '', url);
+    }
+  }
+
+  function move(delta) {
+    if (!view.length) return;
+    let idx = current ? view.indexOf(current) : -1;
+    if (idx === -1) idx = delta > 0 ? 0 : view.length - 1;
+    else idx = Math.min(view.length - 1, Math.max(0, idx + delta));
+    if (view[idx] !== current) select(view[idx], { open: false });
+  }
+
+  function openDetail(focus) {
+    detailOpen = true;
+    document.body.classList.add('detail-open');
+    $('detail').scrollTop = 0;
+    if (focus !== false) {
+      const h = $('card-title');
+      if (h) h.focus({ preventScroll: true });
+    }
+  }
+  function closeDetail() {
+    detailOpen = false;
+    document.body.classList.remove('detail-open');
+    const list = $('list');
+    if (list.getAttribute('role') === 'listbox') list.focus({ preventScroll: true });
+    paintSelection(true);
+  }
+
+  $('list').addEventListener('click', (e) => {
+    if (e.target.closest('#reset')) { resetFilters(); return; }
+    const opt = e.target.closest('.opt');
+    if (!opt) return;
+    select(books[+opt.dataset.i], { open: true, scroll: false });
+  });
+  $('list').addEventListener('keydown', (e) => {
+    if (e.target !== $('list')) return;
+    if (e.key === 'Home' || e.key === 'End') {
+      if (!view.length) return;
+      e.preventDefault();
+      select(view[e.key === 'Home' ? 0 : view.length - 1]);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!current && view.length) { select(view[0], { open: true }); return; }
+      if (current && isMobile() && !detailOpen) select(current, { open: true });
+    }
+  });
+
+  // ↑/↓ en toda la página (incluida la búsqueda); se respetan los controles que usan flechas.
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const t = e.target;
+    if (t && t.matches && t.matches('select, textarea, input:not(#q)')) return;
+    if (!books.length) return;
+    e.preventDefault();
+    move(e.key === 'ArrowDown' ? 1 : -1);
+  });
+
+  $('prev').addEventListener('click', () => move(-1));
+  $('next').addEventListener('click', () => move(1));
+  $('back').addEventListener('click', () => {
+    if (history.state && history.state.detail) history.back();
+    else { history.replaceState({ list: true }, '', urlFor(location.hash)); closeDetail(); }
+  });
+
+  window.addEventListener('popstate', (e) => {
+    const b = bookFromHash();
+    if (b && b !== current) { etalOpen = false; current = b; renderCard(false); paintSelection(true); }
+    // state nulo = el usuario cambió el hash a mano: se abre la ficha.
+    const wantDetail = !!b && (!e.state || !!e.state.detail);
+    if (b && !e.state && isMobile()) history.replaceState({ detail: true }, '', location.href);
+    if (isMobile()) {
+      if (wantDetail && !detailOpen) openDetail(true);
+      else if (!wantDetail && detailOpen) closeDetail();
+    }
+  });
+  const onViewport = () => { if (!isMobile() && detailOpen) { detailOpen = false; document.body.classList.remove('detail-open'); } };
+  if (mqMobile.addEventListener) mqMobile.addEventListener('change', onViewport);
+
+  /* ---------- Filtros ---------- */
+  let timer = 0;
+  $('q').addEventListener('input', (e) => {
+    $('clear').hidden = !e.target.value;
+    clearTimeout(timer);
+    timer = setTimeout(() => { state.q = e.target.value; persist(); renderList(); }, 150);
+  });
+  $('q').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && e.target.value) { e.preventDefault(); $('clear').click(); }
+    else if (e.key === 'Enter' && isMobile() && view.length) { e.preventDefault(); select(current && view.includes(current) ? current : view[0], { open: true }); }
+  });
+  $('clear').addEventListener('click', () => {
+    $('q').value = ''; state.q = ''; $('clear').hidden = true;
+    persist(); renderList(); $('q').focus();
+  });
+  $('f-estado').addEventListener('change', (e) => { state.estado = e.target.value; persist(); renderList(); });
+  $('orden').addEventListener('change', (e) => { state.orden = e.target.value; persist(); renderList(); });
+
+  function resetFilters() {
+    state.q = ''; state.estado = 'todos';
+    $('q').value = ''; $('clear').hidden = true;
+    document.querySelector('input[name="estado"][value="todos"]').checked = true;
+    persist(); renderList(); paintSelection(true);
+  }
+
+  $('surprise').addEventListener('click', () => {
+    let pool = view.filter((b) => !b.leido && b !== current);
+    if (!pool.length) {
+      pool = books.filter((b) => !b.leido && b !== current);
+      if (!pool.length) { announce('No quedan libros pendientes. ¡Todo leído!'); return; }
+      resetFilters();
+    }
+    const b = pool[Math.floor(Math.random() * pool.length)];
+    select(b, { open: true });
+    announce('Ficha al azar: ' + b.titulo + ', de ' + b.names[0] + '.');
+  });
+
+  /* ---------- Ficha ---------- */
+  const EXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+  let etalOpen = false;
+
+  function listNames(names) {
+    return names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
+  }
+
+  function cardHtml(b) {
+    const cutter = norm(b.inv.surname).replace(/[^a-z]/g, '').slice(0, 3).toUpperCase() || '—';
+    const n = b.names.length;
+    let resp;
+    if (n <= 3 || etalOpen) resp = esc(listNames(b.names));
+    else resp = esc(b.names.slice(0, 3).join(', ')) + ' <button type="button" class="etal" id="etal" aria-label="Mostrar los ' + n + ' autores">[et al.]</button>';
+
+    const isb = b.isbn;
+    let isbnRows = '';
+    const row = (lab, val, calc) => '<div class="isbn"><span class="lab">' + lab + '</span><span class="num">' + val + '</span>' +
+      (calc ? '<span class="calc">(calculado)</span>' : '') +
+      '<button type="button" class="copy" data-copy="' + val + '" aria-label="Copiar ' + lab + ' ' + val + '">Copiar</button></div>';
+    if (isb.i13) isbnRows += row('ISBN-13', isb.i13, isb.c13);
+    if (isb.i10) isbnRows += row('ISBN-10', isb.i10, isb.c10);
+    isb.other.forEach((v) => { isbnRows += row('ISBN (dudoso)', v, false); });
+    if (!isbnRows) isbnRows = '<div class="isbn"><span class="lab">ISBN</span><span>sin registrar</span></div>';
+
+    const others = b.names.slice(1);
+    let tr = '1. ' + esc(b.titulo) + '.';
+    others.forEach((nm, k) => { tr += ' ' + (ROMAN[k] || (k + 1)) + '. ' + esc(inverted(nm).text) + '.'; });
+
+    let status = b.leido ? 'Leído.' : 'Pendiente de lectura.';
+    if (b.noComprado) status += ' No comprado.';
+
+    return '<div class="card-shadow"><article class="card" aria-labelledby="card-title">' +
+      '<div class="callno" aria-label="Signatura ' + cutter + ', registro ' + b.reg + '"><span>' + cutter + '</span>' +
+      '<span class="reg">Reg.<br>' + b.reg + '<span class="of">/' + books.length + '</span></span></div>' +
+      '<div class="cbody">' +
+      '<p class="entry">' + esc(b.inv.text) + '.</p>' +
+      '<h2 class="ctitle" id="card-title" tabindex="-1">' + esc(b.titulo) + ' <span class="resp">/ ' + resp + '.</span></h2>' +
+      '<div class="isbns">' + isbnRows + '</div>' +
+      '<p class="status">' + status + '</p>' +
+      '<p class="tracings">' + tr + '</p>' +
+      '</div>' +
+      (b.leido ? '<span class="stamp" role="img" aria-label="Sello: leído">LEÍDO</span>' : '') +
+      (b.prestado ? '<span class="stamp loan">PRESTADO A ' + esc(b.prestado.toUpperCase()) + '</span>' : '') +
+      '</article></div>';
+  }
+
+  function linksHtml(b) {
+    const q13 = b.isbn.i13 || b.isbn.i10 || b.isbn.primary;
+    const text = encodeURIComponent(b.titulo + ' ' + b.names[0]);
+    const ol = q13 ? 'https://openlibrary.org/isbn/' + q13 : 'https://openlibrary.org/search?q=' + text;
+    const gb = q13 ? 'https://books.google.com/books?vid=ISBN' + q13 : 'https://www.google.com/search?tbm=bks&q=' + text;
+    const gr = 'https://www.goodreads.com/search?q=' + (q13 || text);
+    const a = (href, label) => '<a class="btn" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + label + EXT +
+      '<span class="sr-only"> (se abre en otra pestaña)</span></a>';
+    return '<nav class="links" aria-label="Consultar en otros catálogos">' +
+      a(ol, 'Open Library') + a(gb, 'Google Books') + a(gr, q13 ? 'Goodreads' : 'Buscar en Goodreads') + '</nav>';
+  }
+
+  function moreHtml(b) {
+    let html = '';
+    b.names.slice(0, 3).forEach((name) => {
+      const all = byAuthor.get(name) || [];
+      const others = all.filter((x) => x !== b);
+      if (!others.length) return;
+      const shown = others.slice(0, 6);
+      html += '<section><h3>Más de ' + esc(name) + '<small>' + plural(all.length, 'libro', 'libros') + ' en el fichero</small></h3><ul>' +
+        shown.map((x) => '<li><button type="button" class="mini" data-i="' + x.i + '"><b>' + esc(x.titulo) + '</b>' +
+          (x.leido ? '<i title="Leído">LEÍDO</i>' : '') + '</button></li>').join('') + '</ul>' +
+        (others.length > shown.length
+          ? '<button type="button" class="btn all" data-author="' + esc(name) + '">Ver los ' + all.length + ' libros de ' + esc(name) + ' en la lista</button>'
+          : '') +
+        '</section>';
+    });
+    return html ? '<div class="more">' + html + '</div>' : '';
+  }
+
+  function introHtml() {
+    const read = books.filter((b) => b.leido).length;
+    return '<div class="card-shadow"><article class="card intro" aria-labelledby="card-title">' +
+      '<div class="callno"><span>LIB</span><span class="reg">' + books.length + '</span></div>' +
+      '<div class="cbody">' +
+      '<p class="entry">Catálogo de Libros.</p>' +
+      '<h2 class="ctitle" id="card-title" tabindex="-1">Fichero de biblioteca / ' + plural(books.length, 'ficha', 'fichas') + ', ' + read + ' leídas.</h2>' +
+      '<p>Elige un libro de la lista o recorre el fichero con <kbd>↑</kbd> <kbd>↓</kbd>.</p>' +
+      '<p>Sorpréndeme saca al azar una ficha que todavía no leíste.</p>' +
+      '</div></article></div>';
+  }
+
+  function renderCard(animate) {
+    const area = $('card-area');
+    if (!current) {
+      etalOpen = false;
+      area.innerHTML = introHtml();
+      $('extra').innerHTML = '';
+      updatePos();
+      return;
+    }
+    area.innerHTML = cardHtml(current);
+    $('extra').innerHTML = linksHtml(current) + moreHtml(current);
+    if (animate) {
+      area.classList.remove('pull');
+      void area.offsetWidth;
+      area.classList.add('pull');
+    }
+    if (detailOpen) $('detail').scrollTop = 0;
+  }
+
+  // Delegación en la ficha y "Más de este autor"
+  $('detail').addEventListener('click', (e) => {
+    const etal = e.target.closest('#etal');
+    if (etal) { etalOpen = true; renderCard(false); const h = $('card-title'); if (h) h.focus(); return; }
+    const copy = e.target.closest('.copy');
+    if (copy) { copyText(copy.dataset.copy, copy); return; }
+    const mini = e.target.closest('.mini');
+    if (mini) {
+      etalOpen = false;
+      select(books[+mini.dataset.i], { open: false });
+      $('detail').scrollTop = 0;
+      const h = $('card-title'); if (h) h.focus({ preventScroll: true });
+      return;
+    }
+    const all = e.target.closest('.all');
+    if (all) {
+      state.q = all.dataset.author; state.estado = 'todos';
+      $('q').value = state.q; $('clear').hidden = false;
+      document.querySelector('input[name="estado"][value="todos"]').checked = true;
+      persist(); renderList(); paintSelection(true);
+      if (isMobile() && detailOpen) $('back').click();
+      announce('Lista filtrada por ' + state.q + '.');
+    }
+  });
+
+  async function copyText(text, btn) {
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); ok = true; }
+    } catch (e) { ok = false; }
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+    }
+    btn.textContent = ok ? 'Copiado' : 'No se pudo copiar';
+    btn.classList.toggle('done', ok);
+    announce(ok ? 'ISBN ' + text + ' copiado.' : 'No se pudo copiar el ISBN.');
+    setTimeout(() => { if (btn.isConnected) { btn.textContent = 'Copiar'; btn.classList.remove('done'); } }, 1600);
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

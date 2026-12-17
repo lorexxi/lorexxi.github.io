@@ -1,6 +1,15 @@
 {
   "data": [
     {
+      "autor": "Diego Arandojo",
+      "titulo": "La Brigada Mas Loca Del Mundo",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9786319080049"
+    },
+    {
       "autor": "Mauro Eldritch",
       "titulo": "Encriptar Filtrar Hackear",
       "comprado": "&#xf046",

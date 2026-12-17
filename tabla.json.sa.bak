@@ -1,9 +1,30 @@
 {
   "data": [
   
+{
+      "autor": "Diego Arandojo",
+      "titulo": "La Brigada más Loca del Mundo",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9786319080049"
+    },  
+  
+  
+  
+  
+  
+  
+  
+  
+
+  
+  
+  
     {
       "autor": "Mauro Eldritch",
-      "titulo": "Encriptar, Filtrar, Hackear",
+      "titulo": "Encriptar Filtrar Hackear",
       "comprado": "&#xf046",
       "leido": "&#xf096",
       "prestado": "",
@@ -12,7 +33,7 @@
     },
     {
       "autor": "Grant Morrison / Val Semeiks / Prentis Rollins",
-      "titulo": "DC Un Millón",
+      "titulo": "Dc Un Millon",
       "comprado": "&#xf046",
       "leido": "&#xf096",
       "prestado": "",
@@ -20,8 +41,8 @@
       "isbn13": "9789878195810"
     },
     {
-      "autor": "Jeph Loeb / Eduardo Risso / Claus Janson / Mark Chiarello / Cliff Chiang / Bill Sienkiewicz / Enrico Marini / Dave Johnson / becky Cloonan / Chris Samnee / Mateo Scalera / Dave Stewart",
-      "titulo": "Batman: El Largo Halloween: El último Halloween",
+      "autor": "Jeph Loeb / Eduardo Risso / Claus Janson / Mark Chiarello / Cliff Chiang / Bill Sienkiewicz / Enrico Marini / Dave Johnson / Becky Cloonan / Chris Samnee / Mateo Scalera / Dave Stewart",
+      "titulo": "Batman: El Largo Halloween: El Ultimo Halloween",
       "comprado": "&#xf046",
       "leido": "&#xf096",
       "prestado": "",
@@ -30,27 +51,24 @@
     },
     {
       "autor": "Grant Morrison / Howard Porter / John Dell",
-      "titulo": "Jla Vol. 3: La Roca De La Eternidad: cinco veces crisis",
+      "titulo": "Jla Vol. 3: Cinco Veces Crisis",
       "comprado": "&#xf046",
       "leido": "&#xf096",
       "prestado": "",
       "isbn": "",
       "isbn13": "9789878195780"
     },
-
     {
       "autor": "Geoff Johns / Patrick Gleason",
-      "titulo": "Green Lantern: La venganza de los Green Lantern",
+      "titulo": "Green Lantern: La Venganza De Los Green Lantern",
       "comprado": "&#xf046",
       "leido": "&#xf096",
       "prestado": "",
       "isbn": "",
       "isbn13": "9789878196954"
     },
-
-
     {
-      "autor": "Alfredo Alcalá / Bruce Timm / Steven Grant",
+      "autor": "Alfredo Alcala / Bruce Timm / Steven Grant",
       "titulo": "He Man Y Los Amos Del Universo: Los Minicomics Vol. 2",
       "comprado": "&#xf046",
       "leido": "&#xf096",
@@ -58,20 +76,6 @@
       "isbn": "",
       "isbn13": "9789878195872"
     },
-  
-  
-  
-  
-  
-  
-
-  
-  
-
-
-  
-  
-  
     {
       "autor": "Isaac Asimov",
       "titulo": "Grandes Ideas De La Ciencia",

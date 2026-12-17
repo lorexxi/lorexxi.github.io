@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<!--
+  Variante 03 · Autores A–Z
+  - La biblioteca se recorre por autor, como una agenda: secciones colapsables con encabezados de letra sticky
+    y un índice alfabético lateral (clic, teclado o arrastre) que en móvil queda fijo al borde derecho.
+  - Orden por apellido (heurística: último token, con partículas "de/del/de los" al final, "Van/Von/Di" unidas al
+    apellido, sufijos Jr./II ignorados y nombres colectivos tal cual) o por nombre, conmutable y compartible por URL.
+  - Libros con varios autores: aparecen bajo CADA autor, con la nota "con X, Y". Así un dibujante que solo figura
+    como coautor (p. ej. Ivan Reis) tiene su propia sección completa, y la nota conserva el contexto del equipo.
+  - Cada autor muestra su número de libros y una barra mini leídos/total; la búsqueda (autor + título + ISBN,
+    por palabras) y el filtro de estado abren automáticamente las secciones que coinciden.
+-->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo de Libros · Autores A–Z</title>
+<link rel="icon" type="image/png" href="../favicon-32x32.png" sizes="32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=Schibsted+Grotesk:wght@400..700&display=swap" rel="stylesheet">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('catalogo-az-tema');
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    --bg: #FBFBFC;
+    --surface: #EFF2F7;
+    --ink: #161C28;
+    --muted: #566073;
+    --rule: #DADFE7;
+    --accent: #2B45B8;
+    --accent-soft: #E4E9FB;
+    --read: #1D7150;
+    --bar-bg: #E1E5EC;
+    --mark: #FFE59A;
+    --mark-ink: #161C28;
+    --serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+    --sans: 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --sticky-h: 66px;
+    --wrap: 860px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151922; --surface: #1D2330; --ink: #E7EAF0; --muted: #9CA5B5; --rule: #2B3343;
+      --accent: #A7B7FF; --accent-soft: #252E4A; --read: #6FD3A7; --bar-bg: #2B3343;
+      --mark: #6B5814; --mark-ink: #FFF6D6; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151922; --surface: #1D2330; --ink: #E7EAF0; --muted: #9CA5B5; --rule: #2B3343;
+    --accent: #A7B7FF; --accent-soft: #252E4A; --read: #6FD3A7; --bar-bg: #2B3343;
+    --mark: #6B5814; --mark-ink: #FFF6D6; color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 400 16px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  a { color: var(--accent); }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .sr-only {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 16px; }
+  @media (max-width: 1000px) { .wrap { padding-right: 44px; } }
+
+  /* ---------- Cabecera ---------- */
+  .topnav { display: flex; justify-content: space-between; align-items: center; min-height: 56px; }
+  .back { font-size: .875rem; color: var(--muted); text-decoration: none; padding: 10px 0; }
+  .back:hover { color: var(--ink); text-decoration: underline; }
+  .theme {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;
+    border: 1px solid var(--rule); border-radius: 999px; background: transparent; cursor: pointer;
+    font-size: .875rem; color: var(--muted);
+  }
+  .theme:hover { color: var(--ink); border-color: var(--muted); }
+  .theme svg { width: 16px; height: 16px; }
+
+  .masthead { padding: 20px 0 28px; }
+  .masthead h1 {
+    font-family: var(--serif); font-weight: 350; font-size: clamp(2.5rem, 7vw, 4.25rem);
+    line-height: 1; letter-spacing: -.025em; margin: 0;
+    font-variation-settings: 'opsz' 72;
+  }
+  .masthead .sub {
+    font-family: var(--serif); font-style: italic; font-weight: 300;
+    font-size: clamp(1.25rem, 3vw, 1.6rem); color: var(--muted); margin: 6px 0 14px;
+  }
+  .masthead .stats { margin: 0; color: var(--muted); font-size: .95rem; max-width: 60ch; }
+  .masthead .stats strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Búsqueda sticky ---------- */
+  .searchbar {
+    position: sticky; top: 0; z-index: 20; background: var(--bg);
+    padding: 10px 0; border-bottom: 1px solid var(--rule);
+  }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input {
+    width: 100%; height: 46px; padding: 0 48px 0 42px; border-radius: 10px;
+    border: 1px solid var(--rule); background: var(--surface); font-size: 1rem;
+  }
+  .search input::placeholder { color: var(--muted); }
+  .search input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .clear {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    width: 40px; height: 40px; border: 0; background: none; border-radius: 8px; cursor: pointer; color: var(--muted);
+  }
+  .clear:hover { color: var(--ink); background: var(--bg); }
+  .clear[hidden] { display: none; }
+
+  /* ---------- Controles ---------- */
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 14px 0 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 10px; padding: 3px; margin: 0; gap: 2px; }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span {
+    display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 7px;
+    font-size: .875rem; color: var(--muted); white-space: nowrap;
+  }
+  .seg input:hover + span { color: var(--ink); }
+  .seg input:checked + span { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .actions { display: inline-flex; gap: 6px; margin-left: auto; }
+  .btn {
+    min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent;
+    background: none; cursor: pointer; font-size: .875rem; color: var(--accent); font-weight: 500;
+  }
+  .btn:hover { background: var(--accent-soft); }
+  .summary { margin: 0; padding: 4px 0 8px; font-size: .85rem; color: var(--muted); min-height: 1.5em; }
+  @media (max-width: 560px) { .actions { margin-left: 0; } }
+
+  /* ---------- Lista ---------- */
+  .group { position: relative; }
+  .letter {
+    position: sticky; top: var(--sticky-h); z-index: 10; margin: 0;
+    display: flex; align-items: baseline; gap: 14px;
+    background: var(--bg); border-bottom: 1px solid var(--ink);
+    padding: 14px 0 2px;
+  }
+  .letter .glyph {
+    font-family: var(--serif); font-style: italic; font-weight: 300; font-size: 3rem; line-height: 1;
+    color: var(--accent); min-width: .8em; font-variation-settings: 'opsz' 72;
+  }
+  .letter .gcount { font: 400 .8rem/1 var(--sans); color: var(--muted); }
+
+  .author { border-bottom: 1px solid var(--rule); }
+  .author h3 { margin: 0; font: inherit; }
+  .atoggle {
+    width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    min-height: 52px; padding: 8px 4px; border: 0; background: none; text-align: left; cursor: pointer;
+  }
+  .atoggle:hover { background: var(--surface); }
+  .atoggle:focus-visible { outline-offset: -2px; }
+  .chev { width: 14px; height: 14px; color: var(--muted); transition: transform .18s ease; justify-self: center; }
+  .atoggle[aria-expanded="true"] .chev { transform: rotate(90deg); color: var(--accent); }
+  .aname {
+    font-family: var(--serif); font-size: 1.2rem; font-weight: 400; line-height: 1.25;
+    overflow-wrap: anywhere; font-variation-settings: 'opsz' 24;
+  }
+  .aname .given { color: var(--muted); }
+  .ameta { display: inline-flex; align-items: center; gap: 10px; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar { display: inline-block; width: 56px; height: 4px; border-radius: 2px; background: var(--bar-bg); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--read); border-radius: 2px; }
+  .frac { min-width: 3.2em; text-align: right; }
+  @media (max-width: 420px) { .frac { display: none; } .bar { width: 40px; } .aname { font-size: 1.1rem; } }
+
+  .books { list-style: none; margin: 0; padding: 0 0 14px 36px; }
+  .books[hidden] { display: none; }
+  .book { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 7px 0; }
+  .book + .book { border-top: 1px dashed var(--rule); }
+  .mark { width: 12px; height: 12px; align-self: center; border-radius: 50%; border: 1.5px solid var(--muted); }
+  .book.read .mark { border-color: var(--read); background: var(--read); position: relative; }
+  .book.read .mark::after {
+    content: ''; position: absolute; left: 3.2px; top: 1.2px; width: 3px; height: 6px;
+    border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  }
+  .btitle { font-family: var(--serif); font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .bwith { display: block; font-size: .8rem; color: var(--muted); margin-top: 1px; }
+  .bisbn { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge {
+    display: inline-block; margin: 3px 6px 0 0; padding: 1px 8px; border-radius: 999px;
+    font-size: .72rem; font-weight: 600; background: var(--accent-soft); color: var(--accent);
+  }
+  mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padding: 0 1px; }
+  @media (max-width: 560px) {
+    .books { padding-left: 26px; }
+    .book { grid-template-columns: 16px minmax(0, 1fr); }
+    .bisbn { grid-column: 2; }
+  }
+
+  /* ---------- Índice lateral ---------- */
+  .rail {
+    position: fixed; z-index: 30; right: max(4px, calc((100vw - var(--wrap)) / 2 - 64px));
+    top: calc(var(--sticky-h) + 12px); bottom: 12px; width: 32px;
+    display: flex; flex-direction: column; justify-content: center;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .rail[hidden] { display: none; }
+  .rail button {
+    flex: 0 1 22px; min-height: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+    font: 600 11px/1 var(--sans); color: var(--accent); border-radius: 6px;
+  }
+  .rail button[aria-disabled="true"] { color: var(--muted); opacity: .45; cursor: default; }
+  .rail button[aria-current="true"] { background: var(--accent); color: var(--bg); }
+  .rail button:focus-visible { outline-offset: 0; }
+  .bubble {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40;
+    width: 104px; height: 104px; border-radius: 22px; display: grid; place-items: center;
+    background: var(--ink); color: var(--bg); font: italic 300 4rem/1 var(--serif);
+    pointer-events: none; opacity: 0; transition: opacity .12s;
+  }
+  .bubble.on { opacity: .92; }
+
+  /* ---------- Estados ---------- */
+  .state { padding: 48px 0; max-width: 52ch; }
+  .state h2 { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin: 0 0 8px; }
+  .state p { color: var(--muted); margin: 0 0 16px; }
+  .state code { font-size: .9em; background: var(--surface); padding: 2px 6px; border-radius: 4px; color: var(--ink); }
+  .btn-solid {
+    min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--accent); color: var(--bg); font-weight: 600;
+  }
+  .sk { padding: 18px 0; border-bottom: 1px solid var(--rule); display: flex; gap: 12px; align-items: center; }
+  .sk i { display: block; height: 14px; border-radius: 4px; background: var(--surface); animation: pulse 1.2s ease-in-out infinite; }
+  .sk-letter { height: 40px !important; width: 28px; margin-top: 20px; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  footer { margin-top: 64px; padding: 24px 0 40px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .85rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="topnav" aria-label="Navegación">
+      <a class="back" href="./index.html">← Variantes</a>
+      <button class="theme" id="theme" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <span id="theme-label">Tema oscuro</span>
+      </button>
+    </nav>
+
+    <header class="masthead">
+      <h1>Catálogo de Libros</h1>
+      <p class="sub">Autores de la A a la Z</p>
+      <p class="stats" id="stats">Cargando la biblioteca…</p>
+    </header>
+  </div>
+
+  <div class="searchbar" id="searchbar">
+    <div class="wrap">
+      <div class="search" role="search">
+        <label for="q" class="sr-only">Buscar por autor, título o ISBN</label>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar autor, título o ISBN">
+        <button class="clear" id="clear" type="button" aria-label="Borrar búsqueda" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main class="wrap" id="main">
+    <div class="controls">
+      <fieldset class="seg" id="f-estado">
+        <legend class="sr-only">Estado de lectura</legend>
+        <label><input type="radio" name="estado" value="todos" checked><span>Todos</span></label>
+        <label><input type="radio" name="estado" value="leidos"><span>Leídos</span></label>
+        <label><input type="radio" name="estado" value="pendientes"><span>Pendientes</span></label>
+      </fieldset>
+      <fieldset class="seg" id="f-orden">
+        <legend class="sr-only">Ordenar autores</legend>
+        <label><input type="radio" name="orden" value="apellido" checked><span>Por apellido</span></label>
+        <label><input type="radio" name="orden" value="nombre"><span>Por nombre</span></label>
+      </fieldset>
+      <div class="actions">
+        <button class="btn" type="button" id="expand">Expandir todo</button>
+        <button class="btn" type="button" id="collapse">Colapsar todo</button>
+      </div>
+    </div>
+    <p class="summary" id="summary" aria-live="polite"></p>
+
+    <div id="list" aria-busy="true">
+      <div aria-hidden="true">
+        <div class="sk"><i class="sk-letter"></i></div>
+        <div class="sk"><i style="width:40%"></i><i style="width:12%;margin-left:auto"></i></div>
+        <div class="sk"><i style="width:28%"></i><i style="width:12%;margin-left:auto"></i></div>
+        <div class="sk"><i style="width:52%"></i><i style="width:12%;margin-left:auto"></i></div>
+        <div class="sk"><i style="width:34%"></i><i style="width:12%;margin-left:auto"></i></div>
+        <div class="sk"><i class="sk-letter"></i></div>
+        <div class="sk"><i style="width:46%"></i><i style="width:12%;margin-left:auto"></i></div>
+        <div class="sk"><i style="width:30%"></i><i style="width:12%;margin-left:auto"></i></div>
+      </div>
+      <span class="sr-only">Cargando catálogo…</span>
+    </div>
+
+    <footer>Desarrollado por Gulymaestro.</footer>
+  </main>
+
+  <nav class="rail" id="rail" aria-label="Índice alfabético" hidden></nav>
+  <div class="bubble" id="bubble" aria-hidden="true"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Utilidades ---------- */
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } }
+  };
+  const READ = '&#xf046';
+  const NOT = '&#xf096';
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
+  const collator = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- Tema ---------- */
+  const root = document.documentElement;
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => root.getAttribute('data-theme') ? root.getAttribute('data-theme') === 'dark' : mq.matches;
+  function paintThemeButton() {
+    const d = isDark();
+    $('theme').setAttribute('aria-pressed', String(d));
+    $('theme-label').textContent = 'Tema oscuro';
+  }
+  $('theme').addEventListener('click', () => {
+    const next = isDark() ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    store.set('catalogo-az-tema', next);
+    paintThemeButton();
+  });
+  mq.addEventListener && mq.addEventListener('change', paintThemeButton);
+  paintThemeButton();
+
+  /* ---------- Apellidos ---------- */
+  const COLLECTIVE = /^(autores varios|varios autores|varios|anonimo|marvel|dc|dc comics)$|\b(editorial|ediciones|comics|press)\b/i;
+  const LEADING_ARTICLE = /^(el|la|los|las|the)$/i;
+  const SUFFIX = /^(jr\.?|sr\.?|ii|iii|iv)$/i;
+  const PART_DROP = new Set(['de', 'del', 'da', 'do', 'dos', 'das']);      // "Saint Exupery, Antoine de"
+  const PART_KEEP = new Set(['van', 'von', 'di', 'le', 'du', 'der', 'den', 'ten', 'ter']); // "Van Sciver, Ethan"
+  const PART_JOIN = new Set(['los', 'las', 'la']);                          // "de los"
+
+  function nameParts(name) {
+    const t = name.split(/\s+/).filter(Boolean);
+    if (t.length < 2 || COLLECTIVE.test(name) || LEADING_ARTICLE.test(t[0])) {
+      return { surname: name, given: '', tail: '' };
+    }
+    let suffix = '';
+    if (t.length > 2 && SUFFIX.test(t[t.length - 1])) suffix = t.pop();
+    let p = -1;
+    for (let i = 1; i < t.length - 1; i++) {
+      const w = t[i].toLowerCase();
+      if (PART_DROP.has(w) || PART_KEEP.has(w)) { p = i; break; }
+    }
+    let surname, given, particle = '';
+    if (p === -1) {
+      surname = t[t.length - 1];
+      given = t.slice(0, -1).join(' ');
+    } else {
+      const w = t[p].toLowerCase();
+      const prev = t[p - 1];
+      const prevIsInitial = /\.$/.test(prev) || prev.length === 1;
+      let end = p + 1;
+      while (end < t.length - 1 && PART_JOIN.has(t[end].toLowerCase())) end++;
+      if (p >= 2 && !prevIsInitial) {          // apellido compuesto: "Martin De Dios, Laura"
+        surname = t.slice(p - 1).join(' ');
+        given = t.slice(0, p - 1).join(' ');
+      } else if (PART_KEEP.has(w)) {
+        surname = t.slice(p).join(' ');
+        given = t.slice(0, p).join(' ');
+      } else {
+        surname = t.slice(end).join(' ');
+        given = t.slice(0, p).join(' ');
+        particle = t.slice(p, end).join(' ').toLowerCase();
+      }
+    }
+    const tail = (particle ? ' ' + particle : '') + (suffix ? ', ' + suffix : '');
+    return { surname, given, tail };
+  }
+
+  /* ---------- Estado ---------- */
+  const params = new URLSearchParams(location.search);
+  const state = {
+    q: params.get('q') || '',
+    estado: ['todos', 'leidos', 'pendientes'].includes(params.get('estado')) ? params.get('estado')
+      : (['todos', 'leidos', 'pendientes'].includes(store.get('catalogo-az-estado')) ? store.get('catalogo-az-estado') : 'todos'),
+    orden: ['apellido', 'nombre'].includes(params.get('orden')) ? params.get('orden')
+      : (['apellido', 'nombre'].includes(store.get('catalogo-az-orden')) ? store.get('catalogo-az-orden') : 'apellido')
+  };
+  const openSet = new Set();      // autores abiertos a mano (sin búsqueda)
+  let searchClosed = new Set();   // autores cerrados a mano durante una búsqueda
+  let authors = [];
+  let sorted = { apellido: [], nombre: [] };
+  let visible = [];
+  let groupEls = [];
+
+  function persist() {
+    const p = new URLSearchParams();
+    if (state.q.trim()) p.set('q', state.q.trim());
+    if (state.estado !== 'todos') p.set('estado', state.estado);
+    if (state.orden !== 'apellido') p.set('orden', state.orden);
+    const qs = p.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    store.set('catalogo-az-estado', state.estado);
+    store.set('catalogo-az-orden', state.orden);
+  }
+
+  /* ---------- Datos ---------- */
+  async function load() {
+    let json;
+    try {
+      const res = await fetch('../tabla.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      json = await res.json();
+    } catch (err) {
+      showError(err);
+      return;
+    }
+    init(json);
+  }
+
+  function init(json) {
+    const rows = json && Array.isArray(json.data) ? json.data : [];
+    const map = new Map();
+    let readCount = 0;
+    rows.forEach((r, i) => {
+      let names = String(r.autor || '').split(/\s*\/\s*/).map((s) => s.trim()).filter(Boolean);
+      if (!names.length) names = ['Sin autor'];
+      names = [...new Set(names)];
+      const isbn13 = String(r.isbn13 || '').trim();
+      const isbn10 = String(r.isbn || '').trim();
+      const titulo = String(r.titulo || 'Sin título').trim();
+      const book = {
+        i, names, titulo,
+        leido: r.leido === READ,
+        noComprado: r.comprado === NOT,
+        prestado: String(r.prestado || '').trim(),
+        isbn: isbn13 || isbn10,
+        hay: norm(titulo) + ' ' + isbn13 + ' ' + isbn10
+      };
+      if (book.leido) readCount++;
+      names.forEach((n) => {
+        let a = map.get(n);
+        if (!a) {
+          const parts = nameParts(n);
+          a = {
+            name: n, parts, books: [], read: 0, nName: norm(n),
+            keyS: norm(parts.surname + ' ' + parts.given), keyN: norm(n)
+          };
+          map.set(n, a);
+        }
+        a.books.push(book);
+        if (book.leido) a.read++;
+      });
+    });
+    authors = [...map.values()];
+    authors.forEach((a) => a.books.sort((x, y) => collator.compare(x.titulo, y.titulo)));
+    sorted.apellido = authors.slice().sort((a, b) => collator.compare(a.keyS, b.keyS) || collator.compare(a.keyN, b.keyN));
+    sorted.nombre = authors.slice().sort((a, b) => collator.compare(a.keyN, b.keyN));
+
+    const pct = rows.length ? Math.round((readCount / rows.length) * 100) : 0;
+    $('stats').innerHTML = '<strong>' + rows.length + '</strong> libros de <strong>' + authors.length +
+      '</strong> autores. Leídos: <strong>' + readCount + '</strong> (' + pct + ' %).';
+
+    // Controles con el estado inicial
+    $('q').value = state.q;
+    document.querySelector('input[name="estado"][value="' + state.estado + '"]').checked = true;
+    document.querySelector('input[name="orden"][value="' + state.orden + '"]').checked = true;
+    $('rail').hidden = false;
+    render();
+  }
+
+  function showError(err) {
+    const list = $('list');
+    list.setAttribute('aria-busy', 'false');
+    $('stats').textContent = 'No se pudo cargar el catálogo.';
+    list.innerHTML =
+      '<div class="state" role="alert"><h2>No se pudo cargar tabla.json</h2>' +
+      '<p>El navegador bloquea la lectura de archivos locales cuando la página se abre con <code>file://</code>. ' +
+      'Sirve el repositorio por HTTP, por ejemplo con <code>python3 -m http.server</code> desde la carpeta del proyecto, ' +
+      'y abre <code>http://localhost:8000/variantes/03-autores-az.html</code>.</p>' +
+      '<p>Detalle técnico: ' + esc(err && err.message ? err.message : String(err)) + '</p>' +
+      '<button class="btn-solid" type="button" onclick="location.reload()">Reintentar</button></div>';
+  }
+
+  /* ---------- Filtrado ---------- */
+  const tokens = () => norm(state.q).split(/\s+/).filter(Boolean);
+
+  function letterOf(a) {
+    const k = state.orden === 'apellido' ? a.keyS : a.keyN;
+    const c = (k.charAt(0) || '#').toUpperCase();
+    return /[A-Z]/.test(c) ? c : '#';
+  }
+
+  function compute() {
+    const toks = tokens();
+    const out = [];
+    for (const a of sorted[state.orden]) {
+      let bs = state.estado === 'todos' ? a.books : a.books.filter((b) => (state.estado === 'leidos') === b.leido);
+      let nameHit = false;
+      if (toks.length) {
+        nameHit = toks.every((t) => a.nName.includes(t));
+        if (!nameHit) bs = bs.filter((b) => toks.every((t) => a.nName.includes(t) || b.hay.includes(t)));
+      }
+      if (bs.length) out.push({ a, bs, nameHit });
+    }
+    return out;
+  }
+
+  function hl(text, toks) {
+    if (!toks.length) return esc(text);
+    const n = norm(text);
+    if (n.length !== text.length) return esc(text);
+    const ranges = [];
+    toks.forEach((t) => { let i = 0; while ((i = n.indexOf(t, i)) !== -1) { ranges.push([i, i + t.length]); i += t.length; } });
+    if (!ranges.length) return esc(text);
+    ranges.sort((x, y) => x[0] - y[0]);
+    const merged = [ranges[0].slice()];
+    for (let k = 1; k < ranges.length; k++) {
+      const last = merged[merged.length - 1];
+      if (ranges[k][0] <= last[1]) last[1] = Math.max(last[1], ranges[k][1]); else merged.push(ranges[k].slice());
+    }
+    let html = '', pos = 0;
+    merged.forEach(([s, e]) => { html += esc(text.slice(pos, s)) + '<mark>' + esc(text.slice(s, e)) + '</mark>'; pos = e; });
+    return html + esc(text.slice(pos));
+  }
+
+  function withNote(names) {
+    if (!names.length) return '';
+    const shown = names.slice(0, 3);
+    let txt;
+    if (names.length <= 3) {
+      txt = shown.length === 1 ? shown[0] : shown.slice(0, -1).join(', ') + ' y ' + shown[shown.length - 1];
+    } else {
+      txt = shown.join(', ') + ' y ' + plural(names.length - 3, 'más', 'más');
+    }
+    const title = names.length > 3 ? ' title="' + esc(names.join(', ')) + '"' : '';
+    return '<span class="bwith"' + title + '>con ' + esc(txt) + '</span>';
+  }
+
+  function booksHtml(v, toks) {
+    return v.bs.map((b) => {
+      const others = b.names.filter((n) => n !== v.a.name);
+      let badges = '';
+      if (b.prestado) badges += '<span class="badge">Prestado a ' + esc(b.prestado) + '</span>';
+      if (b.noComprado) badges += '<span class="badge">No comprado</span>';
+      return '<li class="book' + (b.leido ? ' read' : '') + '">' +
+        '<span class="mark" title="' + (b.leido ? 'Leído' : 'Pendiente') + '" aria-hidden="true"></span>' +
+        '<div><span class="btitle">' + hl(b.titulo, toks) + '</span>' +
+        '<span class="sr-only">, ' + (b.leido ? 'leído' : 'pendiente') + '</span>' +
+        withNote(others) + (badges ? '<div>' + badges + '</div>' : '') + '</div>' +
+        (b.isbn ? '<span class="bisbn"><span class="sr-only">ISBN </span>' + hl(b.isbn, toks) + '</span>' : '<span></span>') +
+        '</li>';
+    }).join('');
+  }
+
+  function nameHtml(a, toks) {
+    if (state.orden === 'apellido' && a.parts.given) {
+      return hl(a.parts.surname, toks) + ', <span class="given">' + hl(a.parts.given, toks) + esc(a.parts.tail) + '</span>';
+    }
+    return hl(a.name, toks);
+  }
+
+  const isOpen = (name) => (tokens().length ? !searchClosed.has(name) : openSet.has(name));
+
+  /* ---------- Render ---------- */
+  const CHEV = '<svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>';
+
+  function render() {
+    const list = $('list');
+    const toks = tokens();
+    visible = compute();
+    list.setAttribute('aria-busy', 'false');
+
+    if (!visible.length) {
+      list.innerHTML = '<div class="state"><h2>Sin resultados</h2>' +
+        '<p>Ningún autor ni libro coincide con la búsqueda y el filtro actuales.</p>' +
+        '<button class="btn-solid" type="button" id="reset">Limpiar filtros</button></div>';
+      $('summary').textContent = 'Sin resultados.';
+      groupEls = [];
+      paintRail(new Set());
+      return;
+    }
+
+    const groups = new Map();
+    visible.forEach((v, k) => {
+      const l = letterOf(v.a);
+      if (!groups.has(l)) groups.set(l, []);
+      groups.get(l).push(k);
+    });
+
+    const bookIds = new Set();
+    let html = '';
+    LETTERS.forEach((l) => {
+      const idxs = groups.get(l);
+      if (!idxs) return;
+      html += '<section class="group" id="L-' + (l === '#' ? 'num' : l) + '" data-l="' + l + '" aria-labelledby="h-' + (l === '#' ? 'num' : l) + '">' +
+        '<h2 class="letter" id="h-' + (l === '#' ? 'num' : l) + '"><span class="glyph">' + l + '</span>' +
+        '<span class="gcount">' + plural(idxs.length, 'autor', 'autores') + '</span></h2>';
+      idxs.forEach((k) => {
+        const v = visible[k];
+        const a = v.a;
+        v.bs.forEach((b) => bookIds.add(b.i));
+        const open = isOpen(a.name);
+        const total = a.books.length;
+        const pct = Math.round((a.read / total) * 100);
+        const countTxt = v.bs.length === total ? plural(total, 'libro', 'libros') : v.bs.length + ' de ' + total;
+        html += '<div class="author">' +
+          '<h3><button class="atoggle" type="button" id="t-' + k + '" data-k="' + k + '" aria-expanded="' + open + '" aria-controls="b-' + k + '">' +
+          CHEV + '<span class="aname">' + nameHtml(a, toks) + '</span>' +
+          '<span class="ameta"><span>' + countTxt + '</span>' +
+          '<span class="bar" role="img" aria-label="' + a.read + ' de ' + total + ' leídos"><i style="width:' + pct + '%"></i></span>' +
+          '<span class="frac" aria-hidden="true">' + a.read + '/' + total + '</span></span>' +
+          '</button></h3>' +
+          '<ul class="books" id="b-' + k + '" aria-labelledby="t-' + k + '"' + (open ? ' data-filled="1">' + booksHtml(v, toks) : ' hidden>') + '</ul>' +
+          '</div>';
+      });
+      html += '</section>';
+    });
+    list.innerHTML = html;
+    groupEls = [...list.querySelectorAll('.group')];
+
+    const nb = bookIds.size;
+    $('summary').textContent = (toks.length || state.estado !== 'todos')
+      ? 'Mostrando ' + plural(visible.length, 'autor', 'autores') + ' y ' + plural(nb, 'libro', 'libros') + '.'
+      : plural(visible.length, 'autor', 'autores') + ', ' + plural(nb, 'libro', 'libros') + '.';
+    paintRail(new Set(groups.keys()));
+    updateCurrent();
+  }
+
+  function setOpen(btn, open) {
+    const k = +btn.dataset.k;
+    const v = visible[k];
+    if (!v) return;
+    const ul = $(btn.getAttribute('aria-controls'));
+    btn.setAttribute('aria-expanded', String(open));
+    if (open && !ul.dataset.filled) { ul.innerHTML = booksHtml(v, tokens()); ul.dataset.filled = '1'; }
+    ul.hidden = !open;
+    if (tokens().length) { open ? searchClosed.delete(v.a.name) : searchClosed.add(v.a.name); }
+    else { open ? openSet.add(v.a.name) : openSet.delete(v.a.name); }
+  }
+
+  $('list').addEventListener('click', (e) => {
+    const btn = e.target.closest('.atoggle');
+    if (btn) { setOpen(btn, btn.getAttribute('aria-expanded') !== 'true'); return; }
+    if (e.target.closest('#reset')) resetFilters();
+  });
+
+  function resetFilters() {
+    state.q = ''; state.estado = 'todos';
+    $('q').value = '';
+    document.querySelector('input[name="estado"][value="todos"]').checked = true;
+    $('clear').hidden = true;
+    searchClosed = new Set();
+    persist(); render();
+    $('q').focus();
+  }
+
+  $('expand').addEventListener('click', () => {
+    if (tokens().length) searchClosed = new Set();
+    else visible.forEach((v) => openSet.add(v.a.name));
+    const y = scrollY; render(); scrollTo(0, y);
+  });
+  $('collapse').addEventListener('click', () => {
+    if (tokens().length) searchClosed = new Set(visible.map((v) => v.a.name));
+    else openSet.clear();
+    render();
+  });
+
+  /* ---------- Búsqueda y filtros ---------- */
+  let timer = 0;
+  $('q').addEventListener('input', (e) => {
+    $('clear').hidden = !e.target.value;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      state.q = e.target.value;
+      searchClosed = new Set();
+      persist(); render();
+    }, 160);
+  });
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); $('clear').click(); } });
+  $('clear').addEventListener('click', () => {
+    $('q').value = ''; state.q = ''; $('clear').hidden = true;
+    searchClosed = new Set(); persist(); render(); $('q').focus();
+  });
+  $('f-estado').addEventListener('change', (e) => { state.estado = e.target.value; persist(); render(); });
+  $('f-orden').addEventListener('change', (e) => { state.orden = e.target.value; persist(); render(); });
+
+  /* ---------- Altura sticky ---------- */
+  let stickyH = 66;
+  const measure = () => {
+    stickyH = $('searchbar').offsetHeight;
+    root.style.setProperty('--sticky-h', stickyH + 'px');
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(measure).observe($('searchbar'));
+  measure();
+
+  /* ---------- Índice lateral ---------- */
+  const rail = $('rail');
+  const bubble = $('bubble');
+  rail.innerHTML = LETTERS.map((l) =>
+    '<button type="button" data-l="' + l + '" tabindex="-1" aria-label="' + (l === '#' ? 'Números y símbolos' : 'Letra ' + l) + '">' + l + '</button>').join('');
+  const railBtns = [...rail.querySelectorAll('button')];
+  let available = new Set();
+
+  function paintRail(set) {
+    available = set;
+    let first = null;
+    railBtns.forEach((b) => {
+      const on = set.has(b.dataset.l);
+      b.setAttribute('aria-disabled', String(!on));
+      b.tabIndex = -1;
+      if (on && !first) first = b;
+    });
+    const cur = railBtns.find((b) => b.getAttribute('aria-current') === 'true' && set.has(b.dataset.l));
+    (cur || first || railBtns[0]).tabIndex = 0;
+  }
+
+  function nearestAvailable(l) {
+    if (available.has(l)) return l;
+    const i = LETTERS.indexOf(l);
+    for (let d = 1; d < LETTERS.length; d++) {
+      if (LETTERS[i + d] && available.has(LETTERS[i + d])) return LETTERS[i + d];
+      if (LETTERS[i - d] && available.has(LETTERS[i - d])) return LETTERS[i - d];
+    }
+    return null;
+  }
+
+  function jump(l) {
+    const target = nearestAvailable(l);
+    if (!target) return null;
+    const g = document.querySelector('.group[data-l="' + target + '"]');
+    if (!g) return null;
+    const y = g.getBoundingClientRect().top + window.scrollY - stickyH;
+    window.scrollTo(0, Math.max(0, Math.ceil(y)));
+    return g;
+  }
+
+  let dragging = false;
+  let lastL = '';
+  function fromPointer(e) {
+    const r = rail.getBoundingClientRect();
+    const el = document.elementFromPoint(r.left + r.width / 2, Math.min(Math.max(e.clientY, r.top + 1), r.bottom - 1));
+    const b = el && el.closest && el.closest('.rail button');
+    if (!b || b.dataset.l === lastL) return;
+    lastL = b.dataset.l;
+    const t = nearestAvailable(lastL);
+    if (!t) return;
+    bubble.textContent = t;
+    bubble.classList.add('on');
+    jump(lastL);
+    if (navigator.vibrate && e.pointerType === 'touch') { try { navigator.vibrate(4); } catch (err) {} }
+  }
+  rail.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true; lastL = '';
+    try { rail.setPointerCapture(e.pointerId); } catch (err) {}
+    fromPointer(e);
+    e.preventDefault();
+  });
+  rail.addEventListener('pointermove', (e) => { if (dragging) fromPointer(e); });
+  const endDrag = () => { if (!dragging) return; dragging = false; lastL = ''; bubble.classList.remove('on'); };
+  rail.addEventListener('pointerup', endDrag);
+  rail.addEventListener('pointercancel', endDrag);
+  rail.addEventListener('lostpointercapture', endDrag);
+
+  // Teclado: un solo punto de tabulación, flechas para moverse, Enter para saltar
+  rail.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || e.detail !== 0) return; // los clics de puntero ya se gestionan en pointerdown
+    const g = jump(b.dataset.l);
+    const first = g && g.querySelector('.atoggle');
+    if (first) first.focus({ preventScroll: true });
+  });
+  rail.addEventListener('keydown', (e) => {
+    const i = railBtns.indexOf(document.activeElement);
+    if (i < 0) return;
+    const enabled = railBtns.filter((b) => available.has(b.dataset.l));
+    if (!enabled.length) return;
+    let j = enabled.indexOf(railBtns[i]);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = Math.min(enabled.length - 1, j + 1);
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = Math.max(0, j - 1);
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = enabled.length - 1;
+    else return;
+    e.preventDefault();
+    railBtns.forEach((b) => { b.tabIndex = -1; });
+    enabled[Math.max(0, j)].tabIndex = 0;
+    enabled[Math.max(0, j)].focus();
+  });
+
+  // Letra actual según el scroll
+  let ticking = false;
+  function updateCurrent() {
+    ticking = false;
+    const top = stickyH + 2;
+    let cur = null;
+    for (const g of groupEls) {
+      if (g.getBoundingClientRect().top <= top) cur = g.dataset.l; else break;
+    }
+    if (!cur && groupEls.length) cur = groupEls[0].dataset.l;
+    railBtns.forEach((b) => {
+      if (b.dataset.l === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(updateCurrent); } }, { passive: true });
+
+  load();
+})();
+</script>
+</body>
+</html>
