@@ -1,6 +1,42 @@
 {
   "data": [
     {
+      "autor": "Bruce Timm / Robert Kirkman",
+      "titulo": "He Man Y Los Amos Del Universo: Los Minicomics Vol. 3",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878195865"
+    },
+    {
+      "autor": "Grant Morrison / Howard Porter / John Dell",
+      "titulo": "Jla Vol. 4: Tercera Guerra Mundial",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878195803"
+    },
+    {
+      "autor": "Lucas Varela",
+      "titulo": "El Dia Mas Largo Del Futuro",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9786316973030"
+    },
+    {
+      "autor": "Tim Sheridan / Rob David / Ted Biaselli / Daniel Hdr / Keith Champagne / Brad Simpson",
+      "titulo": "Masters Del Universo: Revolucion",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9791387953195"
+    },
+    {
       "autor": "Diego Arandojo",
       "titulo": "La Brigada Mas Loca Del Mundo",
       "comprado": "&#xf046",

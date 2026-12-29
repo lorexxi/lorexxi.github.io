@@ -1,27 +1,64 @@
 {
   "data": [
+     {
+      "autor": "Bruce Timm / Robert Kirkman",
+      "titulo": "He Man Y Los Amos Del Universo: Los Minicomics Vol. 3",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878195865"
+    },
   
-{
+  
+  
+    {
+      "autor": "Grant Morrison / Howard Porter / John Dell",
+      "titulo": "Jla Vol. 4: Tercera Guerra Mundial",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9789878195803"
+    },  
+    
+    
+    
+    {
+      "autor": "LUCAS VARELA",
+      "titulo": "EL DÍA MÁS LARGO DEL FUTURO",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9786316973030"
+    },      
+  
+  
+     {
+      "autor": "Tim Sheridan / Rob David / Ted Biaselli / Daniel HDR / Keith Champagne / Brad Simpson",
+      "titulo": "MASTERS DEL UNIVERSO: REVOLUCION",
+      "comprado": "&#xf046",
+      "leido": "&#xf096",
+      "prestado": "",
+      "isbn": "",
+      "isbn13": "9791387953195"
+    },  
+ 
+  
+  
+  
+  
+  
+    {
       "autor": "Diego Arandojo",
-      "titulo": "La Brigada más Loca del Mundo",
+      "titulo": "La Brigada Mas Loca Del Mundo",
       "comprado": "&#xf046",
       "leido": "&#xf096",
       "prestado": "",
       "isbn": "",
       "isbn13": "9786319080049"
-    },  
-  
-  
-  
-  
-  
-  
-  
-  
-
-  
-  
-  
+    },
     {
       "autor": "Mauro Eldritch",
       "titulo": "Encriptar Filtrar Hackear",
